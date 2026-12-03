@@ -1,0 +1,22 @@
+# Network & Firewall Traffic Analysis
+
+## Case 1: Blocked External RDP vs. Internal SMB Lateral Movement (`PC-CONT-04`)
+
+### Context
+- `10.10.10.25` is an accounting workstation (`PC-CONT-04`).
+- `10.10.10.0/24` is the internal corporate LAN.
+- `198.51.100.42` is an external IP address.
+
+### Firewall Log Sequence
+1. `10:05:12` | `SRC: 10.10.10.25` -> `DST: 8.8.8.8` | `PORT: 53 (UDP)` | `ACTION: ALLOW`
+2. `10:05:13` | `SRC: 10.10.10.25` -> `DST: 142.250.190.78` | `PORT: 443 (TCP)` | `ACTION: ALLOW`
+3. `10:08:40` | `SRC: 198.51.100.42` -> `DST: 10.10.10.25` | `PORT: 3389 (TCP)` | `ACTION: DENY`
+4. `10:12:01` | `SRC: 10.10.10.25` -> `DST: 10.10.10.10` | `PORT: 445 (TCP)` | `ACTION: ALLOW`
+5. `10:12:02` | `SRC: 10.10.10.25` -> `DST: 10.10.10.11` | `PORT: 445 (TCP)` | `ACTION: ALLOW`
+6. `10:12:03` | `SRC: 10.10.10.25` -> `DST: 10.10.10.12` | `PORT: 445 (TCP)` | `ACTION: ALLOW`
+
+### Analysis & Containment
+- **Normal traffic (noise):** Events **1** (DNS lookup to `8.8.8.8`) and **2** (standard HTTPS web browsing on port `443`).
+- **Blocked external attempt:** Event **3** shows an external inbound RDP (`3389`) connection attempt from `198.51.100.42`, which failed because the firewall blocked it (`DENY`).
+- **Active internal threat (Lateral Movement):** Events **4, 5, and 6** show `PC-CONT-04` sequentially probing neighboring internal hosts (`.10`, `.11`, `.12`) one second apart over port **445 (SMB)** with `ALLOW` status—typical behavior of malware/ransomware spreading across a LAN.
+- **Containment:** Immediately isolate `10.10.10.25` (`PC-CONT-04`) from the internal network to stop lateral spread, and inspect hosts `.10`, `.11`, and `.12` for signs of compromise.
